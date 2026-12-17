@@ -1,6 +1,6 @@
 # Contributing to Code Sentinel
 
-Start with the [quick start](README.md#quick-start). The repository root contains the frontend package. The backend has its own package and lockfile under `backend/`. Run the following commands from the root.
+Start with the [quick start](README.md#quick-start). Each app has its own package and lockfile under `frontend/` or `backend/`. The root package provides shared commands. Run the following commands from the root.
 
 ## Development checks
 
@@ -15,7 +15,7 @@ If the database test cannot download MongoDB and you have an installed binary, p
 
 ## Local configuration
 
-The defaults work together on ports 5173 and 5000. To override them, copy [.env.example](.env.example) to `.env.local` and [backend/.env.example](backend/.env.example) to `backend/.env`. Restart the affected servers after changing either file.
+The defaults work together on ports 5173 and 5000. To override them, copy [frontend/.env.example](frontend/.env.example) to `frontend/.env.local` and [backend/.env.example](backend/.env.example) to `backend/.env`. Restart the affected servers after changing either file.
 
 - Set `VITE_API_BASE_URL` to the API URL including `/api`. Use `VITE_DEMO=false` to hide the preview button.
 - Set `FRONTEND_URL` to the browser origin, including its port and without a trailing slash. If Vite changes ports, update this setting too.
@@ -26,6 +26,6 @@ The defaults work together on ports 5173 and 5000. To override them, copy [.env.
 
 1. Sync with the latest `main` and create a branch for your change.
 2. Keep Mongoose imports and database queries under `backend/src/repositories/`. Put business logic in services. The architecture regression test checks backend source and test files against the default MVC rules.
-3. For API changes, update the [API guide](backend/API.md), [frontend types](src/types/index.ts) and [Axios client](src/services/api.ts) together.
+3. For API changes, update the [API guide](backend/API.md), [frontend types](frontend/src/types/index.ts) and [Axios client](frontend/src/services/api.ts) together.
 4. Run `npm run check`. For UI changes, verify registration, page refresh, project editing and a scan against a public test repository. Confirm that the report and dashboard agree.
 5. Review `git diff --cached` before committing. Exclude local environment files, database files, dependency directories and generated builds. Include test results and relevant screenshots in your pull request.

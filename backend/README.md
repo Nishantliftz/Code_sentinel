@@ -13,7 +13,7 @@ The server listens on http://localhost:5000/api and permits the Vite origin http
 
 Use the folder containing this backend's package.json. The lockfile supports `npm ci` on a fresh checkout. No migrations or seed commands are needed. Mongoose creates collections and indexes as needed. A new account starts empty. The default development command handles MongoDB startup as described below. Use `npm run build` and `npm test` in a separate terminal to verify the backend.
 
-In the repository root (the Vite application) set these values in .env.local and restart Vite with `npm run dev` after installing its dependencies with `npm ci`.
+In the `frontend/` directory set these values in `.env.local` and restart Vite with `npm run dev` after installing its dependencies with `npm ci`.
 
 ```dotenv
 VITE_API_BASE_URL=http://localhost:5000/api

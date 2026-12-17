@@ -15,15 +15,14 @@ Use **Node.js 22.19+** and npm. For development, the API can start a local Mongo
 ```sh
 git clone https://github.com/Nishantliftz/Code_sentinel.git
 cd Code_sentinel
-npm ci
-npm --prefix backend ci
+npm run setup
 ```
 
-Run these commands in **two terminals**, both starting in the repository root.
+The setup command installs the locked dependencies in `frontend/` and `backend/`. Run these commands in **two terminals**, both starting in the repository root.
 
 | Terminal | Command | Default address |
 | --- | --- | --- |
-| 1 · API | `npm --prefix backend run dev` | http://localhost:5000/api |
+| 1 · API | `npm run dev:api` | http://localhost:5000/api |
 | 2 · Web | `npm run dev` | http://localhost:5173 |
 
 Open [Code Sentinel](http://localhost:5173), choose **Create account**, and sign in with your email if prompted. A new account starts with no projects.
@@ -56,8 +55,9 @@ The rule engine determines findings. Optional AI guidance can explain them. With
 
 | Location | Responsibility |
 | --- | --- |
-| [src/](src/) | React, TypeScript, Vite and Tailwind UI with React Flow and Recharts |
-| [src/services/](src/services/) | Axios API client and development-only demo workspace |
+| [package.json](package.json) | Shared setup, startup and verification commands |
+| [frontend/src/](frontend/src/) | React, TypeScript, Vite and Tailwind UI with React Flow and Recharts |
+| [frontend/src/services/](frontend/src/services/) | Axios API client and development-only demo workspace |
 | [backend/src/analysis/](backend/src/analysis/) | Source scanning, TypeScript parsing, dependency graph and rules |
 | [backend/src/services/](backend/src/services/) | Accounts, project configuration, analysis jobs and reporting |
 | [backend/src/repositories/](backend/src/repositories/) | MongoDB connection, Mongoose schemas and data access |
