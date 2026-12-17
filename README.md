@@ -1,50 +1,72 @@
 # Code Sentinel
 
-A React and TypeScript client for the separate Code Sentinel Express service.
+![Code Sentinel — Architecture checks for JavaScript and TypeScript](docs/banner.svg)
 
-## Try the frontend without a server
+[Quick start](#quick-start) · [Built-in rules](#built-in-rules) · [API reference](backend/API.md) · [Configuration](backend/README.md) · [Contributing](CONTRIBUTING.md)
 
-Run `npm run dev` and click **Continue with demo account** on either authentication screen. No password is required. The development preview stores your projects, architecture settings and rules in sessionStorage for that tab. Refreshing keeps them. Signing out or closing the tab clears them. Demo changes never sync to the server. Analysis, dependency discovery and AI reports require the real server. The production build excludes the demo.
+Code Sentinel maps the imports in a JavaScript or TypeScript project and checks them against your architecture. Select a dependency in the graph, review the file and line behind a finding, and compare results across scans.
 
-## Connect your teammate’s backend
+For example, if a controller imports a repository directly, **CS001** flags the import. You can inspect the edge in the dependency map and decide whether the controller should call a service instead.
 
-1. Keep the two projects in separate folders with their own package.json and dependencies. They can stay in separate Git repositories. If sharing a single repository, use sibling frontend/ and backend/ folders.
-2. In a separate terminal, follow the backend README to set up its database and server environment, install dependencies and start Express. Keep signing keys and database credentials on the server.
-3. If both projects run on the same computer, use the default API URL below. If the server runs on your teammate’s computer, use a reachable shared development API URL ending in /api in .env.local. localhost always refers to the computer running the browser.
-4. Set `VITE_DEMO=false` in .env.local to hide the demo option. Restart Vite. Have your teammate allow the exact Vite origin in CORS, including the port. For example, http://127.0.0.1:5173 and http://localhost:5173 are distinct origins.
-5. Sign out of the demo and register a real account. Verify login, page reload, and project creation. Compare the payloads below with the server if any requests fail.
+## Quick start
 
-## Local setup
-
-Use Node.js 22 and npm. From this directory run
+Use **Node.js 22.19+** and npm. For development, the API can start a local MongoDB instance if the default database is unavailable. The first run may download MongoDB.
 
 ```sh
-npm install
-npm run dev
+git clone https://github.com/Nishantliftz/Code_sentinel.git
+cd Code_sentinel
+npm ci
+npm --prefix backend ci
 ```
 
-Open the URL printed by Vite (normally http://localhost:5173). Run the Express backend separately on port 5000. Allow the actual frontend origin in CORS, including preflight requests, Authorization and Content-Type headers, and GET, POST, PATCH, PUT and DELETE.
+Run these commands in **two terminals**, both starting in the repository root.
 
-The frontend defaults to the API URL shown in .env.example
+| Terminal | Command | Default address |
+| --- | --- | --- |
+| 1 · API | `npm --prefix backend run dev` | http://localhost:5000/api |
+| 2 · Web | `npm run dev` | http://localhost:5173 |
 
-```dotenv
-VITE_API_BASE_URL=http://localhost:5000/api
+Open [Code Sentinel](http://localhost:5173), choose **Create account**, and sign in with your email if prompted. A new account starts with no projects.
+
+> **Frontend preview** — Choose **Continue with demo account** to explore the interface without the API. Demo projects stay in the current browser tab until sign-out or tab closure. Running a scan requires a server account.
+
+## Run your first scan
+
+1. Open **Projects → New project**. To analyze Code Sentinel itself, enter `https://github.com/Nishantliftz/Code_sentinel`, choose TypeScript and MVC, then save.
+2. Review **Architecture** and **Rules**. Layer names and folder mappings determine which imports the rules match.
+3. Open **Analysis history → Start analysis**. When the scan completes, inspect **Dependencies** and **Violations**.
+4. Filter by rule or severity. After you change the code, push your changes to the repository’s default branch and run a new scan.
+
+The web app reads the public GitHub repository’s latest default-branch archive. Local edits are visible only through an [API source snapshot](backend/API.md). The scanner parses source files without running the submitted project. It resolves relative imports, while package imports and path aliases appear as external nodes.
+
+## Built-in rules
+
+| ID | Finding | Default severity |
+| --- | --- | --- |
+| CS001 | Controller imports a repository directly | High |
+| CS002 | Service depends on a controller | High |
+| CS003 | Database access outside the repository layer | Critical |
+| CS004 | Circular dependency | Critical |
+| CS005 | UI component imports a database module | High |
+| CS006 | Functions have matching token sequences above the configured threshold | Medium |
+
+The rule engine determines findings. Optional AI guidance can explain them. Without an AI key, the API provides local explanations. See [provider settings and data sent to the provider](backend/README.md#configuration) before enabling AI.
+
+## Project layout
+
+| Location | Responsibility |
+| --- | --- |
+| [src/](src/) | React, TypeScript, Vite and Tailwind UI with React Flow and Recharts |
+| [src/services/](src/services/) | Axios API client and development-only demo workspace |
+| [backend/src/analysis/](backend/src/analysis/) | Source scanning, TypeScript parsing, dependency graph and rules |
+| [backend/src/services/](backend/src/services/) | Accounts, project configuration, analysis jobs and reporting |
+| [backend/src/repositories/](backend/src/repositories/) | MongoDB connection, Mongoose schemas and data access |
+| [backend/test/](backend/test/) | API, rule engine and architecture regression tests |
+
+## Verify the checkout
+
+```sh
+npm run check
 ```
 
-Override in .env.local and restart Vite to change the API. Vite embeds this URL at build time. Keep secrets out of VITE_ variables. Use `npm run build` to type-check and bundle into dist, then `npm run preview` to serve that build locally. Configure the production host to serve index.html for client routes.
-
-## Integration assumptions
-
-The supplied API specifies endpoints and envelopes. Check the following payload conventions against your server before deployment. See [interfaces](src/types/index.ts) and [Axios service](src/services/api.ts) for exact field names.
-
-- Return `{success:true,data:...}` or `{success:false,error:{code,message}}`. Lists are arrays directly under data. IDs are strings and timestamps are ISO dates. Empty collections use empty arrays. Mutations without a result can use HTTP 204.
-- Registration sends name, email and password (minimum eight characters). Login sends email and password. Login returns data.token. Registration falls back to login if it returns no token. GET /auth/me returns the user directly. The JWT is stored in localStorage under sentinel.jwt and sent as a Bearer token. Authenticated 401 responses clear the session. Logout clears local credentials. The contract provides no revocation or refresh route.
-- Projects use name, description, repositoryUrl (HTTP or HTTPS), language and architectureType. The server assigns id and createdAt. Repository access and credentials are managed by the backend.
-- Architecture returns the configuration or null for an unconfigured project. Layers, allowedDependencies, forbiddenDependencies and constraints are arrays of strings. Each dependency line uses source → target. The server should keep the project architectureType in sync. Rules use ruleId, description, severity and enabled, with id for mutations when provided.
-- Starting an analysis sends an empty POST and expects an analysis with an id. Return newest analyses first. Pending, queued, starting, processing, running and in-progress jobs are polled every three seconds. Progress and architectureHealth are percentages from 0 to 100.
-- Dashboard stats include totals, architectureHealth, recentProjects, recentAnalyses and violationDistribution keyed by severity. Dependency nodes use id, label and type. Edges reference source and target IDs and carry an allowed boolean.
-- AI recommendations use the selected analysis's violation payload. Include aiExplanation, rootCause, riskAssessment, suggestedCorrection and recommendations (string array) when available. There is no separate AI endpoint.
-
-## Smoke check with a running backend
-
-Register or sign in, create a project, save layers and rules, start analysis, then inspect the dependency map and filter its report. Compare the dashboard against GET /dashboard/stats. Sign out and verify that visiting /projects redirects to /login. For connection errors check the base URL, port and CORS origin first.
+This builds both applications and runs the backend tests with a temporary database. See [Contributing](CONTRIBUTING.md) for individual commands and troubleshooting.

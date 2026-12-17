@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 208" width="1040" height="208" role="img" aria-labelledby="title">
+  <title id="title">Code Sentinel — Architecture checks for JavaScript and TypeScript</title>
+  <defs>
+    <linearGradient id="bg"><stop stop-color="#0e1123"/><stop offset="1" stop-color="#251952"/></linearGradient>
+    <linearGradient id="accent"><stop stop-color="#b394ff"/><stop offset="1" stop-color="#69caff"/></linearGradient>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#aaa5ff" opacity=".18"/></pattern>
+    <path id="layer" d="M0 -42 82 0 0 42 -82 0Z" stroke="url(#accent)" stroke-width="2.5"/>
+  </defs>
+  <rect width="1040" height="208" rx="16" fill="url(#bg)"/>
+  <rect width="1040" height="208" rx="16" fill="url(#grid)"/>
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif">
+    <text x="48" y="97" fill="#fff" font-size="54" font-weight="700" letter-spacing="-2">Code Sentinel</text>
+    <text x="50" y="141" fill="#cbc9f4" font-size="22">Architecture checks for JavaScript and TypeScript</text>
+  </g>
+  <g transform="translate(844 104)">
+    <path d="M-196 -39h72l42 39h164l42 -39h72M-166 43h58l34 -28h148l34 28h58" fill="none" stroke="#8371de" stroke-width="2"/>
+    <g fill="#a594ff"><circle cx="-124" cy="-39" r="5"/><circle cx="124" cy="-39" r="5"/><circle cx="-108" cy="43" r="5"/><circle cx="108" cy="43" r="5"/></g>
+    <use href="#layer" y="31" fill="#27245c"/>
+    <use href="#layer" fill="#423893"/>
+    <use href="#layer" y="-31" fill="#6a50d7"/>
+    <path d="M-12 -41l-16 10 16 10m24 -20 16 10 -16 10M5 -46 -5 -16" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

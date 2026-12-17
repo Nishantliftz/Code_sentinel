@@ -1,6 +1,6 @@
 # Code Sentinel backend
 
-Node.js, Express 5, TypeScript and MongoDB. Use Node 22.19 or later. In the project root run
+Node.js, Express 5, TypeScript and MongoDB. Use Node 22.19 or later. From the backend directory run
 
 ```sh
 npm ci
@@ -13,7 +13,7 @@ The server listens on http://localhost:5000/api and permits the Vite origin http
 
 Use the folder containing this backend's package.json. The lockfile supports `npm ci` on a fresh checkout. No migrations or seed commands are needed. Mongoose creates collections and indexes as needed. A new account starts empty. The default development command handles MongoDB startup as described below. Use `npm run build` and `npm test` in a separate terminal to verify the backend.
 
-In the separate Vite application set these values in .env.local and restart Vite with `npm run dev` after installing its dependencies with `npm ci`.
+In the repository root (the Vite application) set these values in .env.local and restart Vite with `npm run dev` after installing its dependencies with `npm ci`.
 
 ```dotenv
 VITE_API_BASE_URL=http://localhost:5000/api
@@ -34,7 +34,7 @@ Copy [.env.example](.env.example) to `.env` to override defaults. Keep this file
 
 ## Verification and operation
 
-- `npm test` uses a temporary MongoDB database, HTTP integration tests, parser fixtures and mocked AI calls. Tests require permission to open loopback sockets. Use the default frontend origin for the integration test.
+- `npm test` uses a temporary MongoDB database, HTTP integration tests, parser fixtures and mocked AI calls. Tests require permission to open loopback sockets. The integration test sets its own frontend origin independently of your local ports.
 - `npm run build` compiles to dist. Run `npm start` with NODE_ENV set to production, a permanent signing secret and an accessible MongoDB. Place a TLS reverse proxy with rate limits in front of the loopback listener for external use.
 - Use one API process per database. At startup it marks unfinished jobs failed. Up to three jobs can be active. AST work is synchronous within each background job and can delay other requests. For higher throughput move jobs to isolated workers with a durable queue.
 - Deleting a project removes its analysis history. Changing the architecture type restores the new preset and retains the project's rules. Existing reports retain their original findings.
