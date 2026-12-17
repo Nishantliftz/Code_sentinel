@@ -1,4 +1,10 @@
-import { Project, Analysis } from "../models";
+import {
+  findProject,
+  listProjects,
+  createProject,
+  saveProject,
+  deleteProject,
+} from "../repositories/projects";
 import { ruleId, oid } from "../validators";
 import {
   architectureInput,
@@ -12,7 +18,7 @@ import {
 import { defaults, initialRules } from "../analysis/architecture";
 import { ApiError, missing } from "../utils/errors";
 export async function owned(ownerId: string, id: string) {
-  const p = await Project.findOne({ _id: oid.parse(id), ownerId });
+  const p = await findProject(ownerId, oid.parse(id));
   if (!p) throw missing();
   return p;
 }
@@ -27,12 +33,12 @@ export function present(p: Doc) {
   };
 }
 export async function list(ownerId: string) {
-  return (await Project.find({ ownerId }).sort({ createdAt: -1 })).map(present);
+  return (await listProjects(ownerId)).map(present);
 }
 export async function create(ownerId: string, body: unknown) {
   const data = projectInput(body);
   return present(
-    await Project.create({
+    await createProject({
       ...data,
       ownerId,
       rules: initialRules(),
@@ -45,7 +51,7 @@ export async function patch(p: Doc, body: unknown) {
   if (data.architectureType !== p.architectureType)
     p.architecture = defaults(data.architectureType);
   p.set(data);
-  return present(await p.save());
+  return present(await saveProject(p));
 }
 function presentInput(p: Doc) {
   const {
@@ -74,8 +80,7 @@ function checkedObject(body: unknown) {
   return body;
 }
 export async function remove(p: Doc) {
-  await p.deleteOne();
-  await Analysis.deleteMany({ ownerId: p.ownerId, projectId: p.id });
+  await deleteProject(p);
   return { id: p.id };
 }
 export function configuration(p: Doc) {
@@ -85,7 +90,7 @@ export async function configure(p: Doc, body: unknown) {
   const { type, config } = architectureInput(body, p.architecture);
   p.architecture = config;
   if (type) p.architectureType = type;
-  await p.save();
+  await saveProject(p);
   return configuration(p);
 }
 export function rules(p: Doc) {
@@ -103,7 +108,7 @@ export async function addRule(p: Doc, body: unknown) {
   if (p.rules.length >= 100)
     throw new ApiError(422, "RULE_LIMIT", "Maximum 100 rules");
   p.rules.push(data);
-  await p.save();
+  await saveProject(p);
   return ruleOutput(p.id, data);
 }
 export async function editRule(
@@ -130,6 +135,6 @@ export async function editRule(
   if (remove) p.rules.splice(index, 1);
   else p.rules[index] = data;
   p.markModified("rules");
-  await p.save();
+  await saveProject(p);
   return ruleOutput(p.id, data);
 }

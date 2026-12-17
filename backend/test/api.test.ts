@@ -6,11 +6,11 @@ import { explain } from "../src/ai";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { MongoMemoryServer } from "mongodb-memory-server-core";
-import mongoose from "mongoose";
+import { connect, disconnect } from "../src/repositories/connection";
 import request from "supertest";
 import { app } from "../src/app";
 import { env } from "../src/config/env";
-import { User } from "../src/models";
+
 import { defaults, initialRules } from "../src/analysis/architecture";
 import { analyze } from "../src/analysis/rules";
 const files = [
@@ -100,14 +100,19 @@ test("AI advice is optional and cannot change rule outcomes", async (t) => {
 });
 
 test("API contract and isolation", async (t) => {
+  const { FRONTEND_URL, AI_API_KEY } = env;
+  t.after(() => {
+    Object.assign(env, { FRONTEND_URL, AI_API_KEY });
+  });
+  env.FRONTEND_URL = "http://localhost:5173";
   env.AI_API_KEY = "";
   const db = await MongoMemoryServer.create();
   t.after(async () => {
-    await mongoose.disconnect();
+    await disconnect();
     await db.stop();
   });
-  await mongoose.connect(db.getUri());
-  await User.init();
+  await connect(db.getUri());
+
   const api = request(app);
   const credentials = { email: "test@example.org", password: "long-password" };
   const signup = await api

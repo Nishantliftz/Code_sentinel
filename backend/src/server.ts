@@ -1,10 +1,14 @@
-import mongoose from "mongoose";
+import {
+  connect,
+  disconnect,
+  markInterruptedJobs,
+} from "./repositories/connection";
 import { mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { app } from "./app";
 import { env } from "./config/env";
-import { Analysis, User } from "./models";
+
 async function main() {
   let local: import("mongodb-memory-server-core").MongoMemoryServer | undefined;
   const dev =
@@ -12,9 +16,7 @@ async function main() {
     process.env.npm_lifecycle_event === "dev" &&
     env.MONGODB_URI === "mongodb://127.0.0.1:27017/code_sentinel";
   try {
-    await mongoose.connect(env.MONGODB_URI, {
-      serverSelectionTimeoutMS: dev ? 1500 : 10000,
-    });
+    await connect(env.MONGODB_URI, dev ? 1500 : 10000);
   } catch (error) {
     if (
       !dev ||
@@ -35,25 +37,15 @@ async function main() {
         portGeneration: false,
       },
     });
-    await mongoose.connect(env.MONGODB_URI);
+    await connect(env.MONGODB_URI);
   }
-  await User.init();
-  await Analysis.updateMany(
-    { status: { $in: ["pending", "running"] } },
-    {
-      status: "failed",
-      error: {
-        code: "INTERRUPTED",
-        message: "Server restarted during analysis",
-      },
-    },
-  );
+  await markInterruptedJobs();
   const server = app.listen(env.PORT, "127.0.0.1", () =>
     console.log("Code Sentinel http://localhost:" + env.PORT + "/api"),
   );
   async function close() {
     server.close();
-    await mongoose.disconnect();
+    await disconnect();
     await local?.stop({ doCleanup: false });
     process.exit(0);
   }

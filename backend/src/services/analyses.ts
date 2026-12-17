@@ -1,5 +1,4 @@
-import { Types } from "mongoose";
-import { Analysis, Project } from "../models";
+import * as store from "../repositories/analyses";
 import { owned, present } from "./projects";
 import { label } from "./contract";
 import { oid, snapshot, Source } from "../validators";
@@ -8,24 +7,6 @@ import { analyze } from "../analysis/rules";
 import { sources } from "./repository";
 import { explain } from "../ai";
 type Doc = Awaited<ReturnType<typeof owned>>;
-const counts = {
-  totalFiles: { $size: { $ifNull: ["$symbols", []] } },
-  dependenciesCount: { $size: { $ifNull: ["$graph.edges", []] } },
-};
-function reports(match: Record<string, unknown>, detail = false) {
-  const query = Analysis.aggregate([
-    { $match: match },
-    { $sort: { createdAt: -1, _id: -1 } },
-  ]);
-  if (detail) query.limit(1);
-  return query.addFields(counts).project({
-    graph: 0,
-    violations: 0,
-    ownerId: 0,
-    __v: 0,
-    ...(detail ? {} : { symbols: 0 }),
-  });
-}
 function report(a: Record<string, any>, projectName?: string) {
   const { _id, error, ...fields } = a;
   return {
@@ -53,22 +34,13 @@ export async function start(p: Doc, body: unknown) {
   if (jobs >= 3) throw new ApiError(429, "BUSY", "Retry shortly");
   jobs++;
   try {
-    const a = await Analysis.create({
-      projectId: p.id,
-      ownerId: p.ownerId,
-      status: "pending",
-      source: files ? "snapshot" : "github",
-    });
-    if (!(await Project.exists({ _id: p.id, ownerId: p.ownerId }))) {
-      await a.deleteOne();
-      throw missing();
-    }
+    const a = await store.enqueue(p, files ? "snapshot" : "github");
     setImmediate(() =>
-      run(a.id, p, files)
+      run(String(a._id), p, files)
         .catch(() => console.error("Failed to persist job status"))
         .finally(() => jobs--),
     );
-    const { ownerId, __v, ...data } = a.toObject();
+    const { ownerId, __v, ...data } = a;
     return report(data, p.name);
   } catch (e) {
     jobs--;
@@ -77,10 +49,7 @@ export async function start(p: Doc, body: unknown) {
 }
 async function run(id: string, p: Doc, files?: Source[]) {
   try {
-    const job = await Analysis.findOneAndUpdate(
-      { _id: id, status: "pending" },
-      { status: "running" },
-    );
+    const job = await store.claim(id);
     if (!job) return;
     const result = analyze(
       await sources(p.repositoryUrl, files),
@@ -98,31 +67,23 @@ async function run(id: string, p: Doc, files?: Source[]) {
     };
     if (Buffer.byteLength(JSON.stringify(data)) > 12000000)
       throw new ApiError(413, "RESULT_LIMIT", "Result exceeds storage limit");
-    await Analysis.updateOne({ _id: id }, { $set: data });
+    await store.complete(id, data);
   } catch (e) {
     const error =
       e instanceof ApiError
         ? { code: e.code, message: e.message }
         : { code: "ANALYSIS_FAILED", message: "Unable to analyze source" };
-    await Analysis.updateOne({ _id: id }, { status: "failed", error });
+    await store.fail(id, error);
   }
 }
 export async function history(p: Doc) {
-  const items = await reports({ ownerId: p.ownerId, projectId: p.id });
+  const items = await store.listReports(p);
   return items.map((a) => report(a, p.name));
 }
 export async function detail(ownerId: string, id: string, findings = false) {
-  const match = {
-    _id: new Types.ObjectId(oid.parse(id)),
-    ownerId,
-  };
+  oid.parse(id);
   if (findings) {
-    const a = await Analysis.findOne(match).select(
-      "violations projectId explanationSource",
-    );
-    if (!a || !(await Project.exists({ _id: a.projectId, ownerId })))
-      throw missing();
-    return (a.violations ?? []).map((v) => ({
+    return (await store.findingsFor(ownerId, id)).map((v) => ({
       ...v,
       analysisId: id,
       id: v.violationId,
@@ -136,57 +97,20 @@ export async function detail(ownerId: string, id: string, findings = false) {
       recommendations: v.recommendation ? [v.recommendation] : [],
     }));
   }
-  const [a] = await reports(match, true);
-  if (!a) throw missing();
-  const p = await Project.findOne({ _id: a.projectId, ownerId }).select("name");
-  if (!p) throw missing();
-  return report(a, p.name);
+  const { a, name } = await store.reportFor(ownerId, id);
+  return report(a, name);
 }
-export async function dependencies(p: Doc) {
-  const a = await Analysis.findOne({
-    ownerId: p.ownerId,
-    projectId: p.id,
-    status: "completed",
-  })
-    .sort({ createdAt: -1 })
-    .select("graph");
-  return a?.graph ?? { nodes: [], edges: [] };
-}
+export const dependencies = store.dependencies;
 export async function stats(ownerId: string) {
-  const projects = await Project.find({ ownerId })
-    .select("-rules -architecture")
-    .sort({ createdAt: -1, _id: -1 });
-  const names = new Map(projects.map((p) => [p.id, p.name]));
-  const ids = Array.from(names.keys());
-  const match = { ownerId, projectId: { $in: ids } };
-  const latest = await reports(match).limit(5);
-  const distribution = await Analysis.aggregate([
-    { $match: match },
-    { $project: { "violations.severity": 1 } },
-    { $unwind: "$violations" },
-    { $group: { _id: "$violations.severity", count: { $sum: 1 } } },
-  ]);
-  const [row] = await Analysis.aggregate([
-    { $match: { ownerId, projectId: { $in: ids } } },
-    {
-      $group: {
-        _id: null,
-        total: { $sum: 1 },
-        completed: {
-          $sum: { $cond: [{ $eq: ["$status", "completed"] }, 1, 0] },
-        },
-        violations: { $sum: "$violationCount" },
-        critical: { $sum: "$criticalCount" },
-      },
-    },
-  ]);
+  const { projects, names, latest, distribution, row } =
+    await store.totals(ownerId);
   const totalViolations = row?.violations ?? 0,
     criticalViolations = row?.critical ?? 0;
   const penalty =
     (totalViolations * 5 + criticalViolations * 15) /
     Math.max(1, row?.completed ?? 0);
   return {
-    totalProjects: ids.length,
+    totalProjects: projects.length,
     totalAnalyses: row?.total ?? 0,
     totalViolations,
     criticalViolations,

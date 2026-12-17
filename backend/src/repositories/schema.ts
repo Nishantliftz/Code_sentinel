@@ -1,6 +1,6 @@
 import { model, Schema } from "mongoose";
 import { Architecture, ProjectInput, Rule } from "../validators";
-import { analyze } from "../analysis/rules";
+import type { analyze } from "../analysis/rules";
 export const User = model(
   "User",
   new Schema(
@@ -12,7 +12,7 @@ export const User = model(
     { timestamps: true },
   ),
 );
-interface ProjectData extends ProjectInput {
+export interface ProjectData extends ProjectInput {
   ownerId: string;
   architecture: Architecture;
   rules: Rule[];

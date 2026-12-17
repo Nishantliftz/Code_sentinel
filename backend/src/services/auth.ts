@@ -1,6 +1,6 @@
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
-import { User } from "../models";
+import { createUser, findCredentials, findUser } from "../repositories/users";
 import { register, login } from "../validators";
 import { env } from "../config/env";
 import { ApiError } from "../utils/errors";
@@ -10,12 +10,12 @@ export async function authenticate(body: unknown, signup: boolean) {
   const registration = signup ? register.parse(body) : undefined;
   const { email, password } = registration ?? login.parse(body);
   const user = registration
-    ? await User.create({
+    ? await createUser({
         name: registration.name,
         email,
         passwordHash: await bcrypt.hash(password, 12),
       })
-    : await User.findOne({ email }).select("+passwordHash");
+    : await findCredentials(email);
   if (
     !user ||
     (!signup && !(await bcrypt.compare(password, user.passwordHash)))
@@ -39,7 +39,7 @@ export async function verify(header?: string) {
   } catch {
     throw unauthorized();
   }
-  const user = await User.findById(id);
+  const user = await findUser(id);
   if (!user) throw unauthorized();
   return { id: user.id, email: user.email, name: user.name };
 }
